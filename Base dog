@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
+
+/**
+ * @title TheFirstDog
+ * @dev A community-driven dog-themed token on the Base L2.
+ */
+contract BaseDog is ERC20, Ownable {
+    uint256 public constant LIQUIDITY_FEE = 1; // 1% tax for the liquidity pool
+    address public dogPound; // Wallet for the liquidity/marketing fund
+
+    constructor(address _dogPound) ERC20("Base Dog", "DOG") Ownable(msg.sender) {
+        dogPound = _dogPound;
+        // Minting 1 Billion tokens (Genesis supply)
+        _mint(msg.sender, 1_000_000_000 * 10**decimals());
+    }
+
+    /**
+     * @dev Overrides the transfer function to handle the 1% dog pound fee.
+     */
+    function _update(address from, address to, uint256 amount) internal virtual override {
+        // Skip fees for minting, burning, and owner transactions
+        if (from == address(0) || to == address(0) || from == owner() || to == owner()) {
+            super._update(from, to, amount);
+            return;
+        }
+
+        uint256 feeAmount = (amount * LIQUIDITY_FEE) / 100;
+        uint256 netAmount = amount - feeAmount;
+
+        super._update(from, dogPound, feeAmount);
+        super._update(from, to, netAmount);
+    }
+
+    function updateDogPound(address _newPound) external onlyOwner {
+        dogPound = _newPound;
+    }
+}
